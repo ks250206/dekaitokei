@@ -10,11 +10,24 @@
   <link rel="icon" href="orbit.svg">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="clock.js"></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="clock.js?v=2"></script>
 </head>
 <body>
-  <div id="space" aria-hidden="true"><div id="stars"></div><i></i><i></i></div>
+  <div id="space" aria-hidden="true">
+    <div id="scene">
+      <picture>
+        <source media="(max-aspect-ratio: 3/4)" sizes="75vh"
+                srcset="portrait-1440.webp 1440w, portrait-2160.webp 2160w, portrait-2880.webp 2880w">
+        <img alt="" src="orbit-2240.webp"
+           srcset="orbit-1440.webp 1440w, orbit-2240.webp 2240w, orbit-3200.webp 3200w, orbit-5120.webp 5120w"
+           sizes="(max-aspect-ratio: 1/1) 133.34vh, 100vw" fetchpriority="high">
+      </picture>
+      <div id="nebula"></div>
+      <div class="clouds"></div>
+      <div class="clouds"></div>
+    </div>
+    <div id="stars"></div><i></i><i></i></div>
   <header>
     <div class="brand"><img src="orbit.svg" alt="" width="44" height="44">ORBIT</div>
     <button id="status" aria-label="時刻同期の詳細" aria-haspopup="dialog"><span></span><b>同期中</b></button>
@@ -28,21 +41,56 @@
   <main>
     <div class="calendar"><time id="date"></time><span id="weekday"></span></div>
     <time id="time" role="timer">
-      <svg id="digits" viewBox="0 0 880 196" aria-hidden="true">
+      <svg id="digits" viewBox="0 0 896 206" aria-hidden="true">
         <defs>
           <linearGradient id="metal" x2="0" y2="1">
-            <stop stop-color="white"/><stop offset=".42" stop-color="#f6fbff"/>
-            <stop offset=".76" stop-color="#d7e7ff"/><stop offset="1" stop-color="#f3faff"/>
+            <stop stop-color="#fff"/>
+            <stop offset=".36" stop-color="#f3f9ff"/>
+            <stop offset=".56" stop-color="#e1edff"/>
+            <stop offset=".77" stop-color="#c9ddfb"/>
+            <stop offset="1" stop-color="#fff"/>
           </linearGradient>
           <linearGradient id="ice" x2="0" y2="1">
-            <stop stop-color="#dcfaff"/><stop offset=".43" stop-color="#91daff"/>
-            <stop offset=".82" stop-color="#53acff"/><stop offset="1" stop-color="#8fdcff"/>
+            <stop stop-color="#e5fbff"/>
+            <stop offset=".38" stop-color="#97deff"/>
+            <stop offset=".75" stop-color="#4ca6ff"/>
+            <stop offset="1" stop-color="#b6f3ff"/>
           </linearGradient>
-          <linearGradient id="edge">
-            <stop stop-color="#10254f"/><stop offset=".18" stop-color="#729dd9"/>
-            <stop offset=".42" stop-color="#244471"/><stop offset=".74" stop-color="#5277ad"/>
-            <stop offset="1" stop-color="#102048"/>
+          <linearGradient id="silverSide" gradientTransform="rotate(-9 .5 .5)">
+            <stop stop-color="#7399ca"/>
+            <stop offset=".11" stop-color="#213960"/>
+            <stop offset=".27" stop-color="#89b8ee"/>
+            <stop offset=".32" stop-color="#d1e9ff"/>
+            <stop offset=".39" stop-color="#55729f"/>
+            <stop offset=".54" stop-color="#1a2f54"/>
+            <stop offset=".72" stop-color="#385687"/>
+            <stop offset=".89" stop-color="#7da1cf"/>
+            <stop offset=".94" stop-color="#4469a3"/>
+            <stop offset="1" stop-color="#192e56"/>
           </linearGradient>
+          <linearGradient id="blueSide">
+            <stop stop-color="#0c376f"/>
+            <stop offset=".23" stop-color="#2283cf"/>
+            <stop offset=".36" stop-color="#8adcff"/>
+            <stop offset=".5" stop-color="#144585"/>
+            <stop offset=".72" stop-color="#0a3469"/>
+            <stop offset=".89" stop-color="#2487e5"/>
+            <stop offset="1" stop-color="#0d2c6c"/>
+          </linearGradient>
+          <linearGradient id="bevel" x2=".32" y2=".96">
+            <stop stop-color="#fff"/>
+            <stop offset=".24" stop-color="#aacdf6"/>
+            <stop offset=".44" stop-color="#fff"/>
+            <stop offset=".78" stop-color="#90afd7"/>
+            <stop offset=".92" stop-color="#7596c3"/>
+            <stop offset="1" stop-color="#c4e1ff"/>
+          </linearGradient>
+          <radialGradient id="pearl" cx=".32" cy=".22" r=".8">
+            <stop stop-color="white"/>
+            <stop offset=".42" stop-color="#b2eaff"/>
+            <stop offset=".85" stop-color="#54a9ee"/>
+            <stop offset="1" stop-color="#225995"/>
+          </radialGradient>
         </defs>
       </svg>
     </time>
@@ -58,7 +106,7 @@
       <h2 id="title">時計の設定</h2>
       <section id="options">
         <label>秒を表示<input type="checkbox" id="seconds" checked></label>
-        <label>星のアニメーション<input type="checkbox" id="motion" checked></label>
+        <label>雲と星のアニメーション<input type="checkbox" id="motion" checked></label>
         <label>画面の自動ロックを防ぐ<input type="checkbox" id="awake"></label>
         <small id="wakeInfo"></small>
         <h3>日本標準時（JST）</h3>

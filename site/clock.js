@@ -20,26 +20,34 @@ const outlines = [
   'M58 0Q113 0 113 49Q113 76 94 88Q116 99 116 129Q116 180 58 180T0 129Q0 99 22 88Q3 76 3 49Q3 0 58 0Z M58 30Q36 30 36 52T58 74T80 52T58 30Z M58 104Q34 104 34 127T58 150T82 127T58 104Z',
 ];
 outlines.push('M2 131H36Q39 149 58 149Q82 149 82 120V104Q72 115 50 115Q0 115 0 59Q0 0 58 0Q116 0 116 59V120Q116 180 58 180Q6 180 2 131Z M58 85Q82 85 82 58Q82 31 58 31Q34 31 34 58Q34 85 58 85Z');
-const positions = [5, 136, 316, 447, 627, 758];
-const slots = positions.map((x, i) => {
-  const group = svg('g', {transform: 'translate(' + x + ' 3)', 'fill-rule':'evenodd', 'stroke-linejoin':'round'}, $('digits'));
-  for (let depth = 9; depth >= 0; depth--) {
-    const face = depth === 0;
-    svg('path', {
-      transform:'translate(0 ' + depth + ')',
-      fill: face ? (i < 4 ? 'url(#metal)' : 'url(#ice)') : 'url(#edge)',
-      stroke: face ? (i < 4 ? '#fff' : '#c4efff') : (depth === 1 ? '#a1c5f5' : 'url(#edge)'),
-      'stroke-width': face ? 2 : 2.5
+// Oblique extrusion. All the surfaces of a digit share one vector outline.
+const slots = [4, 138, 318, 452, 632, 766].map((x, i) => {
+  const group = svg('g', {transform: 'translate(' + x + ' 4)', 'stroke-linejoin':'round'}, $('digits'));
+  const id = 'glyph-' + i;
+  const outline = svg('path', {id,'fill-rule':'evenodd'}, $('digits').querySelector('defs'));
+  const side = i < 4 ? 'url(#silverSide)' : 'url(#blueSide)';
+  function layer(depth, fill, stroke, width) {
+    const surface = svg('use', {
+      x: depth * 0.4, y: depth, fill, stroke, 'stroke-width':width
     }, group);
+    surface.setAttributeNS('http://www.w3.org/1999/xlink', 'href', '#' + id);
+  }
+  layer(18, '#0b1e42', '#142a50', 3);
+  layer(16, side, '#76abdc', 2);
+  for (let d = 15; d > 0; d--) layer(d, side, side, 2);
+  layer(1, side, '#244776', 3);
+  layer(0, 'url(#bevel)', '#f0fbff', 2);
+  layer(0, i < 4 ? 'url(#metal)' : 'url(#ice)', 'url(#bevel)', 5);
+  return {group, outline};
+});
+const colons = [292, 606].map(cx => {
+  const group = svg('g', {}, $('digits'));
+  for (const cy of [62, 132]) {
+    svg('circle',{cx:cx+3,cy:cy+8,r:14,fill:'url(#blueSide)'},group);
+    svg('circle',{cx,cy,r:14,fill:'url(#pearl)',stroke:'#b7eaff','stroke-width':1.4},group);
   }
   return group;
 });
-for (const cx of [284, 595]) {
-  for (const cy of [58, 128]) {
-    svg('circle',{cx, cy:cy+4,r:14,fill:'#2b5788'},$('digits'));
-    svg('circle',{cx, cy,r:14,fill:'url(#ice)',stroke:'#c4efff','stroke-width':1.5},$('digits'));
-  }
-}
 const ticks = Array.from({length:60}, () => $('ticks').appendChild(document.createElement('span')));
 const pad = n => String(n).padStart(2, '0');
 let offset = 0;
@@ -53,11 +61,11 @@ function render() {
   const fields = [jst.getUTCHours(), jst.getUTCMinutes()];
   if (showSeconds) fields.push(sec);
   const digits = fields.map(pad).join('');
-  slots.forEach((group, i) => {
+  slots.forEach(({group, outline}, i) => {
     const digit = digits[i];
     if (!digit || group.dataset.value === digit) return;
     group.dataset.value = digit;
-    for (const path of group.children) path.setAttribute('d', outlines[digit]);
+    outline.setAttribute('d', outlines[digit]);
   });
   $('time').dateTime = fields.map(pad).join(':');
   $('time').setAttribute('aria-label', $('time').dateTime);
@@ -169,13 +177,21 @@ function layout() {
   const show = $('seconds').checked;
   document.body.classList.toggle('noSeconds', !show);
   // Hide the second colon and digits instead of clipping their shadows.
-  $('digits').setAttribute('viewBox',show ? '0 0 880 196' : '0 0 569 196');
-  for (const node of [...slots.slice(4), ...$('digits').querySelectorAll('circle[cx="595"]')]) {
+  $('digits').setAttribute('viewBox',show ? '0 0 896 206' : '0 0 582 206');
+  for (const node of [slots[4].group, slots[5].group, colons[1]]) {
     node.style.display = show ? '' : 'none';
   }
   document.body.classList.toggle('still', !$('motion').checked);
   render();
 }
+// Apply the same stretch to both the projected horizon and its rotating cloud layers.
+function sizeScene() {
+  const {clientWidth: w, clientHeight: h} = $('space');
+  const scale = w > h ? w / (h * 4 / 3) : 1;
+  $('scene').style.transform = 'translateX(-50%) scaleX(' + scale + ')';
+}
+new ResizeObserver(sizeScene).observe($('space'));
+sizeScene();
 for (let i=0;i<60;i++) {
   const star = $('stars').appendChild(document.createElement('span'));
   star.style.cssText = 'left:'+Math.random()*100+'%;top:'+Math.random()*73+'%;animation-delay:-'+Math.random()*10+'s';

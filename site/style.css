@@ -1,8 +1,33 @@
 :root{color-scheme:dark;font:16px Arial,"Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif;color:#f4faff;background:#020612}
 *{box-sizing:border-box}
 body{margin:0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-#space{position:fixed;inset:0;z-index:-1;background:url(orbit.webp) center/100% 100% no-repeat;overflow:hidden}
-@media(max-aspect-ratio:1){#space{background-size:auto 100%}}
+#space{position:fixed;inset:0;z-index:-1;overflow:hidden}
+#scene{position:absolute;height:100%;aspect-ratio:4/3;left:50%;transform:translateX(-50%)}
+#scene picture{display:block;width:100%;height:100%;margin:auto}
+@media(max-aspect-ratio:3/4){
+  #scene picture{width:56.25%}
+}
+#scene img{display:block;width:100%;height:100%}
+#nebula{position:absolute;inset:-5% -10% 45%;background:url(nebula.webp) center/100% 100%;animation:breeze 32s ease-in-out infinite alternate}
+@keyframes breeze{
+  from{transform:translate(-6%,-2%)}
+  to{transform:translate(6%,3%) scale(1.07)}
+}
+/* The horizon has a radius of 1.333 times the scene width. Rotate both
+   cloud fields around the globe's center and crossfade between passes. */
+.clouds{
+  position:absolute;left:-18%;top:74.5%;width:136%;height:40%;
+  transform-origin:50% 444.35%;
+  background:url(clouds-1.webp) center/100% 100%;
+  animation:wind 66s linear -33s infinite;
+}
+.clouds + .clouds{background-image:url(clouds-2.webp);animation-delay:0s}
+@keyframes wind{
+  0%{opacity:0;transform:rotate(-6deg)}
+  50%{opacity:1}
+  100%{opacity:0;transform:rotate(6deg)}
+}
+.still #scene div{animation-play-state:paused}
 #stars{position:absolute;inset:0;perspective:600px}
 #stars span{position:absolute;background:white;border-radius:50%;width:2px;height:2px;box-shadow:0 0 5px 1px #68baff;animation:twinkle 5s infinite alternate ease-in-out}
 @keyframes twinkle{from{opacity:.1;transform:translateZ(-8px)}to{opacity:.98;transform:translateZ(4px)}}
