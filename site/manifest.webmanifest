@@ -1,0 +1,9 @@
+{
+  "name": "ORBIT 日本標準時",
+  "short_name": "ORBIT",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#030817",
+  "theme_color": "#030817",
+  "icons": [{"src":"icon.png","sizes":"512x512","type":"image/png"}]
+}
