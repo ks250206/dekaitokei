@@ -14,7 +14,7 @@ uniform sampler2D tDay, tNight, tRelief, tClouds, tMoon, tNebula;
 uniform vec2 uTan, uMoonAt;
 uniform float uPitch, uLimb, uPixel, uTime, uCloudTime, uGlowing, uLit, uStars;
 uniform vec3 uDrift, uTop, uMid, uLow, uEdge, uGlow, uSunColour, uSun, uLight;
-uniform vec4 uMoon;
+uniform vec3 uMoon, uMoonLight; // uMoon: fullness, glow, radius
 const float ETA0 = ${(47.5 * Math.PI / 180).toFixed(8)};
 const float RATIO = ${((6371 + 900) / 6371).toFixed(8)};
 ${NOISE}
@@ -64,12 +64,14 @@ void main(){
   vec3 sunLight = uSunColour * uSun.z * (.00020 / (r2 + .00010) * .6 + .024 / (sqrt(r2) + .05) * exp(-r2 * 12.) * min(1., .35 + uGlowing));
   float disc = smoothstep(.0098, .0082, sqrt(r2)) * uSun.z;
   float up = smoothstep(-.014, .012, uSun.y);
-  if (uStars > .003 && a > 0.) {
+  if (a > 0.) {
     float clear = uStars * smoothstep(.0, .10, a);
+    // from up here the stars never quite go out: by day they survive in the dark upper sky
+    float starlight = max(clear, .75 * smoothstep(.12, .42, a));
     vec3 nb = texture2D(tNebula, vec2(.5 + p.x * .52 + .012 * sin(uTime * .021), .5 + (p.y - .16) * 1.55 + .012 * cos(uTime * .017))).rgb
             * texture2D(tNebula, vec2(.5 + p.x * .52, .5 + (p.y - .16) * 1.55)).a;
     sky += nb * .62 * clear * smoothstep(.02, .24, a);
-    sky += (stars(p, 27., .34) + stars(p + 3.7, 58., .36) * .6 + stars(p - 8.1, 11., .30) * 1.3) * clear;
+    sky += (stars(p, 27., .34) + stars(p + 3.7, 58., .36) * .6 + stars(p - 8.1, 11., .30) * 1.3) * starlight;
     // meteors: one short streak in every slow cycle
     for (int i = 0; i < 2; i++) {
       float cyc = uTime / (19. + 12. * float(i)) + .37 * float(i), n = floor(cyc), t = fract(cyc) * 24.;
@@ -81,16 +83,16 @@ void main(){
       }
     }
   }
-  if (uMoon.z > .003) {
-    vec2 m = (p - uMoonAt) / uMoon.w; float mr = dot(m, m);
-    if (mr < 60.) {
-      float inside = smoothstep(1., 1. - 2. * uPixel / uMoon.w, sqrt(mr));
-      vec3 n = vec3(m, sqrt(max(0., 1. - mr)));
-      float lit = smoothstep(-.06, .22, dot(n, normalize(vec3(uMoon.x, .12, -uMoon.y))));
-      vec3 face = vec3(1., .96, .88) * pow(texture2D(tMoon, m * .5 + .5).r, 1.7) * 1.9 * (lit + .012);
-      float full = .5 - .5 * uMoon.y;
-      sky = mix(sky, face, inside * uMoon.z) + vec3(.55, .68, 1.) * uMoon.z * full * (1. - inside) * .09 * exp(-(sqrt(mr) - 1.) * .75);
-    }
+  vec2 m = (p - uMoonAt) / uMoon.z; float mr = dot(m, m);
+  if (mr < 60.) {
+    float inside = smoothstep(1., 1. - 2. * uPixel / uMoon.z, sqrt(mr));
+    vec3 n = vec3(m, sqrt(max(0., 1. - mr)));
+    float lit = smoothstep(-.05, .22, dot(n, uMoonLight));
+    // low over the horizon it reddens like the sun does
+    vec3 air = mix(vec3(1.), vec3(1., .60, .34), exp(-h / .045));
+    vec3 face = vec3(1., .96, .88) * air * pow(texture2D(tMoon, m * .5 + .5).r, 1.7) * 1.9 * (lit + .02);
+    sky = mix(sky, face, inside * mix(lit * .94, 1., uStars));
+    sky += vec3(.55, .68, 1.) * air * uMoon.y * uMoon.x * (1. - inside) * .09 * exp(-(sqrt(mr) - 1.) * .75);
   }
   sky += (sunLight + disc * vec3(18., 16.5, 14.)) * mix(.25, 1., up);
 
@@ -230,14 +232,18 @@ void main(){
   float aspect = uTan.x / uTan.y;
   vec3 c = texture2D(tBack, vUv).rgb;
   // negative fill: the numerals and captions darken the air immediately behind them
-  float pool = 0.;
+  float pool = 0., behind = 0.;
   for (int i = 0; i < 3; i++) {
     vec2 q = (vUv - uText[i].xy) * vec2(aspect, 1.), z = uText[i].zw * vec2(1.02, .55);
+    behind = max(behind, exp(-pow(abs(q.x) / (z.x + .02), 8.) - pow(abs(q.y) / (z.y + .014), 4.)));
     pool = 1. - (1. - pool) * (1. - uPool[i] * exp(-pow(abs(q.x) / (z.x + .05), 4.) - pow(abs(q.y) / (z.y + .038), 2.)));
   }
   float shade = texture2D(tShade, vUv + uShadeOffset).a;
   float k = 1. - (1. - pool * uScrim) * (1. - smoothstep(0., .62, shade) * mix(.45, .86, uScrim));
   c = mix(c, min(c, vec3(1.6)) * .20 + uShadow * .7, k);
+  // whatever drifts behind a caption or numeral, the moon included, may not outshine it
+  behind = max(behind, smoothstep(.004, .10, shade));
+  c *= mix(1., min(1., .15 / max(dot(c, vec3(.2126, .7152, .0722)), 1e-4)), behind);
 
   vec4 f = texture2D(tFront, vUv);
   c = c * (1. - f.a) + min(f.rgb, vec3(4.));

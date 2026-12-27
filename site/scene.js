@@ -156,7 +156,7 @@ export async function createScene(canvas) {
     uTan: new THREE.Vector2(), uPitch: Math.acos(EARTH / (EARTH + ALTITUDE)) - Math.atan(horizonY), uLimb: LIMB,
     uPixel: 0.001, uDrift: new THREE.Vector3(), uTime: 0, uCloudTime: 0,
     uTop: V(), uMid: V(), uLow: V(), uEdge: V(), uGlow: V(), uSunColour: V(),
-    uGlowing: 0, uLit: 0, uStars: 0, uSun: new THREE.Vector3(), uLight: V(), uMoon: new THREE.Vector4(), uMoonAt: new THREE.Vector2(),
+    uGlowing: 0, uLit: 0, uStars: 0, uSun: new THREE.Vector3(), uLight: V(), uMoon: V(), uMoonAt: new THREE.Vector2(), uMoonLight: V(),
   });
   const studio = pass(STUDIO, {uTop: V(), uMid: V(), uLow: V(), uEdge: V(), uGlow: V(), uSunColour: V(), uGlowing: 0, uSide: 1, uDay: 0});
   const bright = pass(BRIGHT, {tBack: null, tFront: null, uTexel: new THREE.Vector2()});
@@ -266,6 +266,12 @@ export async function createScene(canvas) {
     dirty = true;
   }
 
+  // Screen position of a direction given by azimuth and height above the limb, both in radians.
+  function project(azimuth, height) {
+    const p = backdrop.uniforms.uPitch.value, a = height + LIMB - Math.PI / 2;
+    const forward = Math.cos(a) * Math.cos(azimuth), z = forward * Math.cos(p) - Math.sin(a) * Math.sin(p);
+    return [Math.cos(a) * Math.sin(azimuth) / z, (Math.sin(a) * Math.cos(p) + forward * Math.sin(p)) / z];
+  }
   // The sun's hour is real; where it crosses the frame is directed so it never sits behind the numerals.
   function placeSun() {
     if (!sky) return;
@@ -275,14 +281,12 @@ export async function createScene(canvas) {
     const altitude = e * 0.55 * Math.PI / 180;
     const u = backdrop.uniforms;
     u.uSun.value.set(azimuth, altitude, 1 - smooth(11, 17, e));
-    // Where that direction lands on screen, for the lens.
-    const p = u.uPitch.value, dip = Math.PI / 2 - LIMB, a = altitude - dip;
-    const dir = [Math.cos(a) * Math.sin(azimuth), Math.sin(a), Math.cos(a) * Math.cos(azimuth)];
-    const z = dir[2] * Math.cos(p) - dir[1] * Math.sin(p);
-    const y = dir[1] * Math.cos(p) + dir[2] * Math.sin(p);
+    const at = project(azimuth, altitude);
     const vis = smooth(-0.5, 0.9, e) * (1 - smooth(9, 15, e));
-    finish.uniforms.uFlare.value.set(dir[0] / z, y / z, vis, sky.side);
-    u.uMoonAt.value.set(-half * 0.76, 0.232);
+    finish.uniforms.uFlare.value.set(...at, vis, sky.side);
+    // The moon keeps its true course: up over the eastern (right) limb, highest due south, down in the west.
+    // The whole sky is compressed into the frame, so 90° of altitude spans the height above the limb.
+    u.uMoonAt.value.set(...project(half * sky.moon.azimuth / 105, sky.moon.altitude * 0.0066));
   }
   function setSky(next) {
     sky = next;
@@ -295,7 +299,8 @@ export async function createScene(canvas) {
     const u = backdrop.uniforms, el = sky.elevation * Math.PI / 180;
     u.uLit.value = sky.lit; u.uStars.value = sky.stars;
     u.uLight.value.set(-Math.sin(sky.hour) * Math.cos(el), Math.max(0.05, Math.sin(el)), sky.elevation < 14 ? 0.6 : -0.2);
-    u.uMoon.value.set(Math.sin(sky.phase), Math.cos(sky.phase), smooth(-1, 8, sky.moonAltitude) * smooth(2, -8, sky.elevation), 0.026);
+    u.uMoonLight.value.fromArray(sky.moon.light);
+    u.uMoon.value.set(0.5 + 0.5 * sky.moon.light[2], 0.35 + 0.65 * sky.stars, 0.028);
     studio.uniforms.uSide.value = -Math.sin(sky.hour);
     studio.uniforms.uDay.value = smooth(-8, 10, sky.elevation);
     finish.uniforms.uSunColour.value.fromArray(sky.sun);
