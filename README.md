@@ -2,7 +2,7 @@
 
 **[時計を開く](https://ks250206.github.io/dekaitokei/)**
 
-宇宙から見た日本の夜景を背景に、日本標準時（JST）を24時間制で表示するデジタル時計です。
+宇宙から見た日本を背景に、日本標準時（JST）を立体の数字で24時間表示するデジタル時計です。背景は東京の実際の太陽に合わせて、夜・朝焼け・昼・夕焼けと移り変わります。
 
 ![ORBIT の表示例](preview.webp)
 
@@ -11,11 +11,21 @@
 Safariで上のリンクを開き、右上の全画面ボタンをタップします。全画面表示に対応していない場合は、Safariの共有メニューから「ホーム画面に追加」を選び、追加したアイコンから開いてください。
 
 - 歯車から秒を非表示にすると、時・分をさらに大きく表示できます。
-- 「雲と星のアニメーション」で雲の流れ、星雲の移動、星のまたたきと流れ星をまとめて切り替えられます。
+- 「背景と数字の動き」で、雲の流れ、星のまたたき、数字の回転などをまとめて切り替えられます。オフにすると表示が変わるときだけ描画するため、電池も節約できます。
+- 「空の一日を早回しで見る」を押すと、24時間分の空の変化を48秒で確認できます。その間も時計の数字は正しい時刻のままです。
 - 自動ロック防止も設定できます。自動ロック防止には対応ブラウザが必要で、省電力モードなどでは使えない場合があります。
 - 右上の同期状態をタップすると、最終同期時刻や端末との時刻差を確認し、手動で再同期できます。
 
-数字はSVGで描画し、どの大きさでも輪郭が滑らかに見えるようにしています。背景は画面の向き、表示サイズ、ピクセル密度に応じてブラウザが選びます。横向きは最大5,120 × 3,840、縦向きには最大2,880 × 3,840の専用画像を用意しました。
+## 空と立体表示
+
+[three.js](https://threejs.org/)（WebGL 2）で描画しています。WebGL 2を使えない環境では、同じ配色の平面表示に自動で切り替わります。
+
+- 日付と時刻から東京の太陽高度を計算し、空・大気・雲・海・街明かり・数字の色を決めます。日の出と日の入りの時刻は季節に応じて変わります。
+- 月は、実際に東京の空に出ている夜だけ、その日の満ち欠けで現れます。
+- 太陽と月の画面上の位置は、数字に重ならないように演出したもので、実際の方角とは異なります。
+- 数字と文字の背後は、空の明るさに応じてわずかに暗くし、どの時間帯でも読めるようにしています。
+
+`?sky=06:50` や `?sky=2026-06-21T19:00` をURLに付けると、背景だけを指定した日本時間に固定できます。
 
 ## 時刻の合わせ方
 
@@ -25,8 +35,12 @@ Safariで上のリンクを開き、右上の全画面ボタンをタップし�
 
 ## 開発と公開
 
-`python3 -m http.server 8765 --directory site` を実行して [localhost:8765](http://localhost:8765/) を開きます。main ブランチに push すると GitHub Actions が site ディレクトリを GitHub Pages に公開します。
+`python3 -m http.server 8765 --directory site` を実行して [localhost:8765](http://localhost:8765/) を開きます。main ブランチに push すると GitHub Actions が site ディレクトリを GitHub Pages に公開します。ビルドは不要です。
 
 ## 素材
 
-地球の夜景と雲は [Solar System Scope](https://www.solarsystemscope.com/textures/) の Earth Night Map と Earth Clouds（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）を使用。球面投影、色調補正、大気光と星空の合成を行いました。コードのライセンスは [MIT](LICENSE) です。
+- 地表、夜景、雲：NASA EOSDIS [GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api) の Blue Marble Next Generation、Black Marble、VIIRS Corrected Reflectance（Suomi NPP、2022年11月9日と2023年11月3日）
+- 標高：[Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)（[出典の一覧](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)）
+- 月：[Solar System Scope](https://www.solarsystemscope.com/textures/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）
+
+いずれもカメラから見た形への投影と色調補正を行いました。three.js は [MIT ライセンス](site/vendor/three.LICENSE)です。コードのライセンスは [MIT](LICENSE) です。
