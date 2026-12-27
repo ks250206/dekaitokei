@@ -1,4 +1,6 @@
-'use strict';
+import {outlines, SLOTS, COLONS} from './glyphs.js';
+import {skyAt, css} from './sky.js';
+
 const $ = id => document.getElementById(id);
 const svg = (tag, attrs, parent) => {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -7,25 +9,12 @@ const svg = (tag, attrs, parent) => {
   return node;
 };
 
-// Bespoke tabular numerals. Each face occupies 116 × 180 units.
-const outlines = [
-  'M58 0Q116 0 116 57V123Q116 180 58 180T0 123V57Q0 0 58 0Z M58 32Q34 32 34 58V122Q34 148 58 148T82 122V58Q82 32 58 32Z',
-  'M13 33L59 2H89V178H54V44L13 70Z',
-  'M1 57Q1 0 59 0Q115 0 115 52Q115 82 85 105L34 146H115V178H1V149Q1 134 20 119L65 83Q81 70 81 54Q81 32 58 32Q35 32 35 57Z',
-  'M2 51Q4 0 58 0Q113 0 113 48Q113 76 93 87Q116 97 116 129Q116 180 57 180Q1 180 0 127H34Q36 149 58 149Q82 149 82 126Q82 104 58 104H38V74H57Q79 74 79 52Q79 31 58 31Q37 31 35 51Z',
-  'M59 2H96L34 112H71V73H104V112H118V143H104V178H71V143H0V114Z',
-  'M6 2H109V34H37L35 71Q45 63 66 63Q116 63 116 120Q116 180 57 180Q4 180 0 130H34Q38 149 58 149Q82 149 82 121Q82 93 58 93Q42 93 34 105H2Z',
-  'M114 49H80Q77 31 58 31Q34 31 34 60V76Q44 65 66 65Q116 65 116 121Q116 180 58 180Q0 180 0 121V60Q0 0 58 0Q110 0 114 49Z M58 95Q34 95 34 122Q34 149 58 149Q82 149 82 122Q82 95 58 95Z',
-  'M1 2H115V32L54 178H16L78 34H1Z',
-  'M58 0Q113 0 113 49Q113 76 94 88Q116 99 116 129Q116 180 58 180T0 129Q0 99 22 88Q3 76 3 49Q3 0 58 0Z M58 30Q36 30 36 52T58 74T80 52T58 30Z M58 104Q34 104 34 127T58 150T82 127T58 104Z',
-];
-outlines.push('M2 131H36Q39 149 58 149Q82 149 82 120V104Q72 115 50 115Q0 115 0 59Q0 0 58 0Q116 0 116 59V120Q116 180 58 180Q6 180 2 131Z M58 85Q82 85 82 58Q82 31 58 31Q34 31 34 58Q34 85 58 85Z');
+// SVG numerals: the first paint, and the fallback wherever WebGL 2 is unavailable.
 // Oblique extrusion. All the surfaces of a digit share one vector outline.
-const slots = [4, 138, 318, 452, 632, 766].map((x, i) => {
+const slots = SLOTS.map((x, i) => {
   const group = svg('g', {transform: 'translate(' + x + ' 4)', 'stroke-linejoin':'round'}, $('digits'));
   const id = 'glyph-' + i;
   const outline = svg('path', {id,'fill-rule':'evenodd'}, $('digits').querySelector('defs'));
-  const side = i < 4 ? 'url(#silverSide)' : 'url(#blueSide)';
   function layer(depth, fill, stroke, width) {
     const surface = svg('use', {
       x: depth * 0.4, y: depth, fill, stroke, 'stroke-width':width
@@ -33,18 +22,18 @@ const slots = [4, 138, 318, 452, 632, 766].map((x, i) => {
     surface.setAttributeNS('http://www.w3.org/1999/xlink', 'href', '#' + id);
   }
   layer(18, '#0b1e42', '#142a50', 3);
-  layer(16, side, '#76abdc', 2);
-  for (let d = 15; d > 0; d--) layer(d, side, side, 2);
-  layer(1, side, '#244776', 3);
+  layer(16, 'url(#side)', 'url(#side)', 2);
+  for (let d = 15; d > 0; d--) layer(d, 'url(#side)', 'url(#side)', 2);
+  layer(1, 'url(#side)', '#244776', 3);
   layer(0, 'url(#bevel)', '#f0fbff', 2);
-  layer(0, i < 4 ? 'url(#metal)' : 'url(#ice)', 'url(#bevel)', 5);
+  layer(0, 'url(#face)', 'url(#bevel)', 5);
   return {group, outline};
 });
-const colons = [292, 606].map(cx => {
+const colons = COLONS.map(cx => {
   const group = svg('g', {}, $('digits'));
   for (const cy of [62, 132]) {
-    svg('circle',{cx:cx+3,cy:cy+8,r:14,fill:'url(#blueSide)'},group);
-    svg('circle',{cx,cy,r:14,fill:'url(#pearl)',stroke:'#b7eaff','stroke-width':1.4},group);
+    svg('circle',{cx:cx+3,cy:cy+8,r:14,fill:'url(#side)'},group);
+    svg('circle',{cx,cy,r:14,fill:'url(#face)',stroke:'url(#bevel)','stroke-width':1.4},group);
   }
   return group;
 });
@@ -52,6 +41,43 @@ const ticks = Array.from({length:60}, () => $('ticks').appendChild(document.crea
 const pad = n => String(n).padStart(2, '0');
 let offset = 0;
 let timer;
+let scene;
+
+/* ---------- the sky ---------- */
+// ?sky=06:30 or ?sky=2026-06-21T19:00 pins the backdrop to a moment (JST). The clock itself is unaffected.
+const pinned = (() => {
+  const value = new URLSearchParams(location.search).get('sky');
+  if (!value) return NaN;
+  const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  return Date.parse((value.includes('T') ? value : today + 'T' + value) + ':00+09:00');
+})();
+const LAPSE = 48000; // a whole day in 48 seconds
+let lapse = 0, painted = -Infinity;
+function paintSky() {
+  let moment = pinned || Date.now() + offset;
+  if (lapse) moment += (performance.now() - lapse) / LAPSE * 86400000;
+  // The sun moves a quarter of a degree a minute; repaint every ten seconds.
+  if (Math.abs(moment - painted) < 10000) return;
+  painted = moment;
+  const sky = skyAt(moment);
+  scene?.setSky(sky);
+  const style = document.documentElement.style;
+  for (const name of ['top', 'mid', 'low', 'limb', 'ink0', 'ink1', 'ink2']) style.setProperty('--' + name, css(sky[name]));
+  document.querySelector('meta[name=theme-color]').content = css(sky.top);
+}
+function playDay() {
+  if (lapse) return;
+  lapse = performance.now();
+  document.body.classList.add('lapse');
+  (function step(now) {
+    if (now - lapse >= LAPSE) {
+      lapse = 0;
+      document.body.classList.remove('lapse');
+      painted = -Infinity;
+    } else requestAnimationFrame(step);
+    paintSky();
+  })(lapse);
+}
 function render() {
   clearTimeout(timer);
   const now = Date.now() + offset;
@@ -61,6 +87,8 @@ function render() {
   const fields = [jst.getUTCHours(), jst.getUTCMinutes()];
   if (showSeconds) fields.push(sec);
   const digits = fields.map(pad).join('');
+  paintSky();
+  scene?.setDigits(digits, performance.now());
   slots.forEach(({group, outline}, i) => {
     const digit = digits[i];
     if (!digit || group.dataset.value === digit) return;
@@ -181,21 +209,25 @@ function layout() {
   for (const node of [slots[4].group, slots[5].group, colons[1]]) {
     node.style.display = show ? '' : 'none';
   }
-  document.body.classList.toggle('still', !$('motion').checked);
+  scene?.setMotion($('motion').checked);
+  measure();
   render();
 }
-// Apply the same stretch to both the projected horizon and its rotating cloud layers.
-function sizeScene() {
-  const {clientWidth: w, clientHeight: h} = $('space');
-  const scale = w > h ? w / (h * 4 / 3) : 1;
-  $('scene').style.transform = 'translateX(-50%) scaleX(' + scale + ')';
+function measure() {
+  const rect = node => {
+    const {x, y, width, height} = node.getBoundingClientRect();
+    return {x, y, width, height};
+  };
+  const show = $('seconds').checked;
+  scene?.resize({
+    digits: rect($('time')), box: show ? 896 : 582,
+    text: [document.querySelector('.calendar'), show ? $('ticks') : document.querySelector('.zone'), document.querySelector('.zone')].map(rect),
+  });
 }
-new ResizeObserver(sizeScene).observe($('space'));
-sizeScene();
-for (let i=0;i<60;i++) {
-  const star = $('stars').appendChild(document.createElement('span'));
-  star.style.cssText = 'left:'+Math.random()*100+'%;top:'+Math.random()*73+'%;animation-delay:-'+Math.random()*10+'s';
-}
+new ResizeObserver(measure).observe($('space'));
+new ResizeObserver(measure).observe($('time'));
+document.fonts?.ready.then(measure);
+$('day').onclick = () => { $('panel').close(); playDay(); };
 $('motion').checked = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 for (const input of document.querySelectorAll('input')) {
   try {
@@ -210,7 +242,9 @@ for (const input of document.querySelectorAll('input')) {
 }
 document.addEventListener('visibilitychange', () => {
   render();
-  if (!document.hidden) {
+  if (document.hidden) scene?.stop();
+  else {
+    scene?.start();
     wake();
     if (performance.now() - lastAttempt > 60000) sync();
   }
@@ -218,3 +252,15 @@ document.addEventListener('visibilitychange', () => {
 layout();
 wake();
 sync();
+
+// The clock is already running by now. The 3D scene takes over once it is ready, or never.
+if (!new URLSearchParams(location.search).has('flat')) {
+  import('./scene.js').then(({createScene}) => createScene($('view'))).then(ready => {
+    scene = ready;
+    painted = -Infinity;
+    layout();
+    if (!document.hidden) scene.start();
+    requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('gl')));
+    window.orbit = scene; // for tests and stills
+  }).catch(error => console.warn('3D表示を使えないため、平面表示で続けます。', error));
+}
